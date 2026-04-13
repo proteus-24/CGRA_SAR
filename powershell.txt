@@ -1,0 +1,71 @@
+1. 模型训练
+python train.py `
+  --train-dir "D:\BUAA\cgra_sar\PythonProject\smart\data_conv\train" `
+  --test-dir "D:\BUAA\cgra_sar\PythonProject\smart\data_conv\test" `
+  --output-dir runs/smart_mstar `
+  --val-split 0.1
+
+2. 导出fp32模型
+python export_onnx_fp32.py `
+  --checkpoint runs\smart_mstar\best.pt `
+  --output runs\smart_mstar\smart_fp32.onnx
+
+3. INT16 QDQ量化
+python quantize_int16_qdq.py `
+  --model runs\smart_mstar\smart_fp32.onnx `
+  --calib-dir D:\BUAA\cgra_sar\PythonProject\smart\data_conv\train `
+  --output runs\smart_mstar\smart_int16_qdq.onnx `
+  --max-samples 20 `
+  --activation-type qint16 `
+  --weight-type qint16
+
+4. FP32精度验证
+python validate_onnx_reuse_loader.py `
+  --model runs\smart_mstar\smart_fp32.onnx `
+  --train-dir D:\BUAA\cgra_sar\PythonProject\smart\data_conv\train `
+  --test-dir D:\BUAA\cgra_sar\PythonProject\smart\data_conv\test `
+  --input-size 128 `
+  --batch-size 64 `
+  --num-workers 0 `
+  --mean 0.5 `
+  --std 0.5 `
+  --val-split 0.1 `
+  --seed 42 `
+  --output-json runs\smart_mstar\onnx_fp32_test_reuse_loader.json
+
+5. INT16精度验证
+python validate_onnx_reuse_loader.py `
+  --model runs\smart_mstar\smart_int16_qdq.onnx `
+  --train-dir D:\BUAA\cgra_sar\PythonProject\smart\data_conv\train `
+  --test-dir D:\BUAA\cgra_sar\PythonProject\smart\data_conv\test `
+  --input-size 128 `
+  --batch-size 64 `
+  --num-workers 0 `
+  --mean 0.5 `
+  --std 0.5 `
+  --val-split 0.1 `
+  --seed 42 `
+  --output-json runs\smart_mstar\onnx_int16_test_reuse_loader.json
+
+6. INT8 QDQ量化
+python quantize_int8_qdq.py `
+  --model runs\smart_mstar\smart_fp32.onnx `
+  --calib-dir D:\BUAA\cgra_sar\PythonProject\smart\data_conv\train `
+  --output runs\smart_mstar\smart_int8_s8s8_qdq.onnx `
+  --max-samples 20 `
+  --activation-type qint8 `
+  --weight-type qint8
+
+7. INT8精度验证
+python validate_onnx_reuse_loader.py `
+  --model runs\smart_mstar\smart_int8_s8s8_qdq.onnx `
+  --train-dir D:\BUAA\cgra_sar\PythonProject\smart\data_conv\train `
+  --test-dir D:\BUAA\cgra_sar\PythonProject\smart\data_conv\test `
+  --input-size 128 `
+  --batch-size 64 `
+  --num-workers 0 `
+  --mean 0.5 `
+  --std 0.5 `
+  --val-split 0.1 `
+  --seed 42 `
+  --output-json runs\smart_mstar\onnx_int8_s8s8_test.json

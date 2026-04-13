@@ -1,0 +1,60 @@
+{
+  "args": {
+    "train_dir": "D:\\BUAA\\cgra_sar\\PythonProject\\smart_reproduction\\data_conv\\train",
+    "val_dir": null,
+    "test_dir": "D:\\BUAA\\cgra_sar\\PythonProject\\smart_reproduction\\data_conv\\test",
+    "output_dir": "runs/smart_mstar",
+    "input_size": 128,
+    "num_classes": null,
+    "epochs": 100,
+    "batch_size": 64,
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "grad_clip": 1.0,
+    "num_workers": 4,
+    "val_split": 0.1,
+    "mean": 0.5,
+    "std": 0.5,
+    "seed": 42,
+    "device": null,
+    "amp": false,
+    "resume": null,
+    "standard_softmax": false,
+    "backbone_relu": false,
+    "attention_hidden_dim": 48,
+    "attention_heads": 3,
+    "attention_power": 2.0,
+    "output_channels": 48
+  },
+  "class_names": [
+    "2S1",
+    "BMP2",
+    "BRDM2",
+    "BTR60",
+    "BTR70",
+    "D7",
+    "T62",
+    "T72",
+    "ZIL131",
+    "ZSU234"
+  ],
+  "dataset_sizes": {
+    "train": 2472,
+    "val": 275,
+    "test": 2425
+  },
+  "model_config": {
+    "num_classes": 10,
+    "input_channels": 1,
+    "input_size": 128,
+    "backbone_channels": 64,
+    "num_backbone_blocks": 5,
+    "attention_hidden_dim": 48,
+    "attention_heads": 3,
+    "attention_power": 2.0,
+    "softmax_free": true,
+    "backbone_use_relu": false,
+    "output_channels": 48
+  },
+  "parameter_count": 489514
+}

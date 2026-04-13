@@ -1,0 +1,9 @@
+1. 导出硬件信息
+python parse_onnx_for_hw.py `
+  --model smart_int16_qdq.onnx `
+  --output-prefix smart_int16_qdq
+
+2. 导出硬件信息（规范版）
+python parse_onnx_for_hw_simplified.py `
+  --model smart_int16_qdq.onnx `
+  --output-prefix smart_int16_qdq
