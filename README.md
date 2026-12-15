@@ -1,31 +1,38 @@
-# SMART 论文模型复现（PyTorch）
+# CGRA-SAR
 
-这是对论文 **SMART: High-Performance SAR ATR through Model-Architecture Co-Design on FPGA** 的**模型侧**复现代码，包含：
+基于 PyTorch 复现论文 *SMART: High-Performance SAR ATR through Model-Architecture Co-Design on FPGA* 的模型部分，用于合成孔径雷达（SAR）灰度图像分类。仓库包含训练、推理、ONNX 导出和量化分析代码。硬件部分提供算子分析工具，未包含完整的 CGRA 或 FPGA 实现。
 
-- `train.py`：训练脚本
-- `infer.py`：单张 / 文件夹推理脚本
-- `export_onnx.py`：导出 ONNX，便于后续硬件部署
-- `smart_sar_atr/model.py`：SMART 模型实现
-- `smart_sar_atr/data.py`：通用 SAR 灰度图分类数据加载器
-- `quantize_in16_qdq.py`：对SMART模型进行INT16 QDQ量化
-- `validate_onnx.py`：对`.onnx`作精度验证
-- `runs`：运行结果文件夹，包括不同精度下的`.onnx`文件
-- `quantize/parse_onnx_for_hw_simplified`：`.onnx`解析脚本，自动形成`.md`的硬件算子报告，便于手工部署/编译
+> **模型版本**　当前 [model.py](smart_sar_atr/model.py) 使用 4×4 主干卷积核。[model_pre.py](smart_sar_atr/model_pre.py) 保留原论文的 5×5 版本。比较结果时请注明模型版本。
 
-注意：为适配本工作中的硬件规模，`model.py`中将backbone的卷积核修改为 4x4，而`model_pre.py`为原论文中所采用的 5x5 卷积核
+## 快速开始
 
-版本需求：
-- numpy>=1.24
-- Pillow>=10.0
-- onnx>=1.16
-- onnxscript>=0.1
+在仓库根目录使用独立的 Python 环境。根据 CPU 或 CUDA 环境[安装 PyTorch](https://pytorch.org/get-started/locally/)，再安装基础依赖并检查命令行入口。
 
+```sh
+python -m pip install "numpy>=1.24" "Pillow>=10.0"
+python train.py --help
+python infer.py --help
+```
 
-## 1. 复现范围
+导出和验证 ONNX 模型还需安装以下依赖。
 
-本复现聚焦于论文里的 **CNN + spatial/channel/cross attention** 模型
+```sh
+python -m pip install "onnx>=1.16" "onnxscript>=0.1" onnxruntime
+```
 
-对应论文中的结构：
+## 仓库导航
+
+| 任务 | 文件 |
+| --- | --- |
+| 数据加载 | [data.py](smart_sar_atr/data.py) |
+| 训练与推理 | [train.py](train.py) · [infer.py](infer.py) |
+| FP32 导出 | [export_onnx_fp32.py](export_onnx_fp32.py) |
+| QDQ 量化 | [INT8](quantize_int8_qdq.py) · [INT16](quantize_int16_qdq.py) |
+| ONNX 精度验证 | [validate_onnx_reuse_loader.py](validate_onnx_reuse_loader.py) |
+| 硬件算子报告 | [ONNX 解析脚本](quantize/parse_onnx_for_hw_simplified.py) |
+| 已保存的模型与日志 | [runs](runs/) |
+
+## 模型结构
 
 1. **5 个浅层 CNN Block**
    - `Conv2d(5x5)`/`Conv2d(4x4)`
@@ -42,9 +49,9 @@
    - `ReLU`
    - `Linear -> 分类`
 
-## 2. 和论文对齐的关键实现点
+## 实现细节
 
-### 已严格按论文落实的部分
+### 默认配置
 
 - 输入默认是 **128 x 128 单通道灰度图**。
 - backbone 使用 **5 个 CNN block**。
@@ -53,7 +60,7 @@
   - 对 `Q/K` 先做 `ReLU`
   - 再做 `L1` 保幅的 power normalization
   - 默认 `p = 2`
-- 输出投影卷积默认输出 **48 个通道**，这样整个模型参数量约为 **489,514（约 0.49M）**，与论文表中的规模基本对齐。
+- 输出投影卷积默认输出 **48 个通道**。
 
 ### 论文未给出、这里做了合理补全的部分
 
@@ -66,12 +73,12 @@
   - 如果想做对照实验，可以用 `--backbone-relu` 打开。
 - 训练超参数（学习率、epoch、优化器等）论文未明确给出，因此脚本里采用了**合理默认值**，并支持命令行改动。
 
-## 3. 数据组织方式
+## 数据集
 
 代码采用类似 `ImageFolder` 的目录结构：
 
 ```text
-data/
+data_conv/
   train/
     class_0/
       xxx.png
@@ -91,33 +98,17 @@ data/
 - 图像：`.png`, `.jpg`, `.jpeg`, `.bmp`, `.tif`, `.tiff`
 - NumPy：`.npy`
 
-默认采用了MSTAR SOC数据集，10 class，包含15°和17° 2个仰角的SAR图像
+示例使用 MSTAR SOC 的 10 个类别，覆盖 15° 和 17° 两个仰角。[原始数据](data/) 为 ASCII 格式，[转换后的数据](data_conv/) 为 PNG 格式。数据来源见 [AConvNet-FUSAR](https://github.com/gordonjun2/AConvNet-FUSAR)。
 
-来源：https://github.com/gordonjun2/AConvNet-FUSAR?tab=readme-ov-file
+省略 `--val-dir` 时，训练脚本从训练集按类别分层抽样生成验证集。
 
-原始数据为`ASCII`格式（/data），通过脚本修改为`.png`格式（/data_conv）
+## 训练
 
-不提供 `--val-dir`，训练脚本自动从 `train` 中按类别分层抽样出验证集。
-
-## 4. 安装
-
-先按机器环境安装 PyTorch，再安装其余依赖：
-
-```bash
-pip install -r requirements.txt
+```sh
+python train.py --train-dir data_conv/train --test-dir data_conv/test --output-dir runs/example --val-split 0.1
 ```
 
-## 5. 训练
-
-```bash
-python train.py `
-  --train-dir "/path/to/train_folder" `
-  --test-dir "/path/to/test_folder" `
-  --output-dir runs/smart_mstar `
-  --val-split 0.1
-```
-
-训练产物：
+以下文件保存在 `runs/example/` 中。
 
 - `best.pt`：最佳 checkpoint
 - `last.pt`：最后一个 epoch 的 checkpoint
@@ -125,29 +116,11 @@ python train.py `
 - `run_config.json`：训练配置
 - `test_metrics.json`：测试集评估（如果提供测试集）
 
-## 6. 推理
+## 推理与导出
 
-### 单张图
+使用上一步生成的检查点。单张推理时，将 `--input` 指向图像文件。
 
-```bash
-python infer.py `
-  --checkpoint runs/smart_mstar/best.pt `
-  --input /path/to/example.png
-```
-
-### 整个文件夹
-
-```bash
-python infer.py `
-  --checkpoint runs/smart_mstar/best.pt `
-  --input /path/to/test_folder `
-  --output-csv runs/smart_mstar/preds.csv
-```
-
-## 7. 导出 ONNX
-
-```bash
-python export_onnx_fp32.py `
-  --checkpoint runs\smart_mstar\best.pt `
-  --output runs\smart_mstar\smart_fp32.onnx
+```sh
+python infer.py --checkpoint runs/example/best.pt --input data_conv/test --output-csv runs/example/preds.csv
+python export_onnx_fp32.py --checkpoint runs/example/best.pt --output runs/example/smart_fp32.onnx
 ```
